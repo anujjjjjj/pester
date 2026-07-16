@@ -103,16 +103,19 @@ The backend is live but a few steps need secrets/toggles I can't set:
    returns 429 `insufficient_quota`). Add billing/credits on the OpenAI side, or swap the
    LLM call to another provider. Until then `home.tsx` `capture()` falls back to a local
    canned parse so the flow stays walkable (no crash).
-3. **Schedule the nag cron** — run `supabase/functions/pg_cron.sql` in the SQL editor
-   with the real project ref + service-role key (not scheduled yet).
+3. **Schedule the nag cron** — `supabase/functions/pg_cron.sql` is prepped (Vault-based,
+   real project ref filled in) and Vault/pg_cron/pg_net are enabled. **Still not scheduled**
+   — the operator must run STEP 1 (store service_role key in Vault) + STEP 2 (schedule) from
+   that file; the key can't be held here. `cron.job` is currently empty, so nags don't fire.
 4. **Push** — add `expo-notifications` + write `users.expo_push_token`; add
    `expo-av`/recording for the voice pipeline & paid voice notes.
 5. ~~Wire `join_pair` client-side~~ ✅ done — `supabaseProvider.joinPair()` + store
    action + `app/pair.tsx` call `rpc('join_pair')` (live only). ~~Mint a real host invite
    code in onboarding~~ ✅ done (`0007_host_invite` + `createInvite`/`discardInvite`;
    `pair.tsx` mints on mount, shares it, and flips live via a `pairs` realtime sub).
-6. **Persist sessions** — add `@react-native-async-storage/async-storage` as `auth.storage`
-   (currently in-memory; anon sign-in mints a fresh user each launch).
+6. ~~Persist sessions~~ ✅ done — `@react-native-async-storage/async-storage` installed and
+   wired as `auth.storage` (`persistSession:true`) in `src/lib/supabase.ts`; sessions now
+   survive app restarts (needs a dev build / device to observe — native module).
 7. Consider `pairs.timezone` (scheduler treats 9am/quiet-hours as UTC — see supabase/README.md).
 8. Pick the paywall provider (RevenueCat/StoreKit) — `is_pro` is the flag it should flip.
 
