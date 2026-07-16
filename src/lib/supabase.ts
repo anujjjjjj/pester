@@ -8,12 +8,12 @@
  * `@supabase/supabase-js` is now a real dependency, so we import it statically
  * (Metro bundles it). The client is typed against the generated Database schema.
  *
- * Session storage: React Native has no localStorage. We keep the session in
- * memory (persistSession: false) so no AsyncStorage dependency is required yet —
- * good enough for dev/anon sign-in within a run. To persist across app restarts,
- * add @react-native-async-storage/async-storage and pass it as `auth.storage`.
+ * Session storage: React Native has no localStorage, so we persist the session
+ * in AsyncStorage. This survives app restarts — without it, anon sign-in mints a
+ * fresh user every launch and the previous user's pairs/tasks are orphaned.
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../data/database.types';
 
@@ -36,7 +36,15 @@ export function getSupabaseClient(): DB | null {
   cached = createClient<Database>(
     process.env.EXPO_PUBLIC_SUPABASE_URL as string,
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY as string,
-    { auth: { persistSession: false, autoRefreshToken: true } },
+    {
+      auth: {
+        storage: AsyncStorage,
+        persistSession: true,
+        autoRefreshToken: true,
+        // RN has no URL bar to parse OAuth redirect fragments from.
+        detectSessionInUrl: false,
+      },
+    },
   );
   return cached;
 }
