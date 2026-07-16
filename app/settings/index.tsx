@@ -21,7 +21,33 @@ import { border, color, inkAlpha, magnetColor, radius, space, type } from '../..
 export default function Settings() {
   const router = useRouter();
   const app = useApp();
-  const [notifs, setNotifs] = useState(true);
+  // Notifications are "on" when a push token is stored for this user. Toggling on
+  // requests permission + registers; the switch reflects the real outcome (a
+  // denial or a simulator leaves it off with a reason).
+  const [notifs, setNotifs] = useState(Boolean(app.me.expo_push_token));
+
+  const onToggleNotifs = async (next: boolean) => {
+    if (!next) {
+      // Device-level delivery is controlled in iOS Settings; we just stop
+      // reflecting it here (no server token-clear method yet).
+      setNotifs(false);
+      return;
+    }
+    setNotifs(true); // optimistic
+    const result = await app.registerPush();
+    if (result.status !== 'ok') {
+      setNotifs(false);
+      const why =
+        result.status === 'denied'
+          ? 'Enable notifications for Pester in iOS Settings, then try again.'
+          : result.status === 'no_device'
+            ? 'Push tokens only work on a real device, not the simulator.'
+            : result.status === 'no_project'
+              ? 'Push needs an EAS project (run `eas init`) before a token can be issued.'
+              : 'Could not register for notifications. Try again later.';
+      Alert.alert('Notifications not enabled', why);
+    }
+  };
 
   const pairs = activePairs(app.pairs);
   const toneLabel = (v: string) => TONE_OPTIONS.find((t) => t.value === v)?.label ?? v;
@@ -60,7 +86,7 @@ export default function Settings() {
             <Text style={styles.rowLabel}>Notifications</Text>
             <Switch
               value={notifs}
-              onValueChange={setNotifs}
+              onValueChange={onToggleNotifs}
               trackColor={{ true: color.tomato, false: inkAlpha.a20 }}
               thumbColor={color.white}
             />

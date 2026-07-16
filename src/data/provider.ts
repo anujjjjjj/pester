@@ -89,6 +89,9 @@ export interface DataProvider {
   /** Toggle Pro (paywall / dev). Free tier = 1 active pair. */
   setPro(isPro: boolean): Promise<User>;
 
+  /** Store my Expo push token so nag-scheduler can reach this device (spec §4). */
+  setPushToken(token: string): Promise<void>;
+
   /**
    * Voice → parsed task. Backed by Whisper + one LLM call in production
    * (spec §0); the mock returns a canned parse. `assignee` is null when the

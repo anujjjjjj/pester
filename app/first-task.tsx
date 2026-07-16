@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Caret, MicButton, ParsedChip, ProgressDots } from '../src/components';
+import { useApp } from '../src/store/AppStore';
 import { border, color, inkAlpha, micSize, radius, shadow, space, type } from '../src/theme/tokens';
 
 /**
@@ -17,12 +18,27 @@ import { border, color, inkAlpha, micSize, radius, shadow, space, type } from '.
  */
 export default function FirstTask() {
   const router = useRouter();
+  const { registerPush } = useApp();
   const { partner = 'Aisha', demo } = useLocalSearchParams<{ partner?: string; demo?: string }>();
   // `demo=1` starts in the post-capture state (used for previewing the finale
   // without a live mic press). Normal flow reveals the task on mic release.
   const [hasTask, setHasTask] = useState(demo === '1');
+  const [allowing, setAllowing] = useState(false);
 
   const finish = () => router.replace('/home');
+
+  // ALLOW → request push permission and store the token, then finish. Never
+  // block the finale on the outcome (denied / simulator / no EAS project all
+  // just proceed to Home — the token can be granted later from Settings).
+  const allowAndFinish = async () => {
+    if (allowing) return;
+    setAllowing(true);
+    try {
+      await registerPush();
+    } finally {
+      finish();
+    }
+  };
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -71,7 +87,7 @@ export default function FirstTask() {
               <Pressable onPress={finish} accessibilityRole="button">
                 <Text style={styles.notifLater}>LATER</Text>
               </Pressable>
-              <Pressable onPress={finish} accessibilityRole="button">
+              <Pressable onPress={allowAndFinish} accessibilityRole="button" disabled={allowing}>
                 <Text style={styles.notifAllow}>ALLOW</Text>
               </Pressable>
             </View>

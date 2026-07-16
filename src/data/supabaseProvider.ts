@@ -240,6 +240,13 @@ export function createSupabaseProvider(): DataProvider {
       return data;
     },
 
+    async setPushToken(token) {
+      const sb = client();
+      const id = await currentUserId(sb);
+      const { error } = await sb.from('users').update({ expo_push_token: token }).eq('id', id);
+      if (error) throw error;
+    },
+
     async parseVoice(input): Promise<ParsedTask> {
       const sb = client();
       const { data, error } = await sb.functions.invoke('parse-voice', {

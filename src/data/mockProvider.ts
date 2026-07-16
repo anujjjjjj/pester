@@ -300,6 +300,11 @@ export function createMockProvider(): DataProvider {
       return clone(db.me);
     },
 
+    async setPushToken(token) {
+      db.me.expo_push_token = token;
+      db.people[db.me.id] = db.me;
+    },
+
     async parseVoice() {
       // Canned parse for the mocked mic (matches the S4 tutorial transcript).
       const parsed: ParsedTask = {

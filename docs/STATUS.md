@@ -107,8 +107,14 @@ The backend is live but a few steps need secrets/toggles I can't set:
    real project ref filled in) and Vault/pg_cron/pg_net are enabled. **Still not scheduled**
    — the operator must run STEP 1 (store service_role key in Vault) + STEP 2 (schedule) from
    that file; the key can't be held here. `cron.job` is currently empty, so nags don't fire.
-4. **Push** — add `expo-notifications` + write `users.expo_push_token`; add
-   `expo-av`/recording for the voice pipeline & paid voice notes.
+4. **Push** — client wired ✅: `expo-notifications`+`expo-device` installed, `expo-notifications`
+   config plugin added, `src/lib/notifications.ts` requests permission + fetches the Expo
+   token, `provider.setPushToken`/`store.registerPush` persist it to `users.expo_push_token`
+   (RLS write verified live), hooked to the S4 ALLOW card + Settings toggle. **Blocked on an
+   EAS projectId** — `getExpoPushTokenAsync` returns `no_project` until `eas init` sets
+   `extra.eas.projectId`; also needs a dev build on a real device (no token on simulator/Expo
+   Go). Still TODO: `expo-audio` recording for the voice pipeline & paid voice notes (parked
+   with voice — OpenAI quota).
 5. ~~Wire `join_pair` client-side~~ ✅ done — `supabaseProvider.joinPair()` + store
    action + `app/pair.tsx` call `rpc('join_pair')` (live only). ~~Mint a real host invite
    code in onboarding~~ ✅ done (`0007_host_invite` + `createInvite`/`discardInvite`;

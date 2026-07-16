@@ -16,6 +16,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { getProvider, providerKind } from '../data';
 import type { AddPairInput, CreateTaskInput, PairPatch } from '../data/provider';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
+import { registerForPushNotifications, type PushRegistration } from '../lib/notifications';
 import { heatOf } from '../domain/heat';
 import type {
   AppSnapshot,
@@ -46,6 +47,9 @@ type Actions = {
   updatePair: (pairId: ID, patch: PairPatch) => Promise<Pair>;
   unpair: (pairId: ID) => Promise<void>;
   setPro: (isPro: boolean) => Promise<void>;
+  /** Request push permission + persist the Expo token. Returns the outcome so the
+   *  caller can surface "not on this simulator" / "denied" without crashing. */
+  registerPush: () => Promise<PushRegistration>;
   parseVoice: (input: { transcript?: string; pairId?: ID }) => Promise<ParsedTask>;
 };
 
@@ -226,6 +230,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [provider],
   );
 
+  const registerPush = useCallback<Actions['registerPush']>(async () => {
+    const result = await registerForPushNotifications();
+    if (result.status === 'ok') {
+      // Persist the token so nag-scheduler can reach this device. Reflect it
+      // locally too; swallow write errors (a missing token just means no nags,
+      // not a crashed onboarding).
+      try {
+        await provider.setPushToken(result.token);
+        setSnap((s) =>
+          s ? { ...s, me: { ...s.me, expo_push_token: result.token } } : s,
+        );
+      } catch {
+        /* offline / RLS blip — token can be re-registered from Settings later */
+      }
+    }
+    return result;
+  }, [provider]);
+
   const parseVoice = useCallback<Actions['parseVoice']>((input) => provider.parseVoice(input), [provider]);
 
   const value = useMemo<Ctx | null>(() => {
@@ -249,6 +271,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updatePair,
       unpair,
       setPro,
+      registerPush,
       parseVoice,
       reload,
     };
@@ -266,6 +289,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updatePair,
     unpair,
     setPro,
+    registerPush,
     parseVoice,
     reload,
   ]);
