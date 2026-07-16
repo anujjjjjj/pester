@@ -14,6 +14,49 @@ Build order reference (spec §6):
 
 ---
 
+## 🧾 Changelog / audit log
+
+Newest first. Each entry = one commit on `main`; ✅ = verified this session, ⚠️ =
+code complete but blocked on external credential/build to run live.
+
+### 2026-07-17 — OAuth sign-in (`060f6de`)
+- **What:** native Apple (`expo-apple-authentication` → `signInWithIdToken`) +
+  browser Google (`signInWithOAuth` + `expo-web-browser` → `pester://auth-callback`)
+  in `src/lib/auth.ts`; `signin.tsx` calls the real flows; `app.json` gains
+  `usesAppleSignIn`, the plugins, and bundle id `com.pester.app`.
+- **Verified:** typecheck ✅, bundle export ✅.
+- ⚠️ **Blocked on:** Apple Developer + Google Cloud credentials → Supabase providers
+  (checklist in SETUP.md → "OAuth setup"); Apple needs a real-device dev build.
+
+### 2026-07-17 — Push notifications (`e264e65`)
+- **What:** `src/lib/notifications.ts` (permission + Expo-token fetch, projectId-guarded,
+  never throws); `provider.setPushToken` / `store.registerPush` persist to
+  `users.expo_push_token`; S4 ALLOW card + Settings toggle wired; `expo-notifications`
+  plugin + `expo-notifications`/`expo-device` installed.
+- **Verified:** typecheck ✅, bundle export ✅, RLS write to `expo_push_token` live ✅
+  (test token cleaned up).
+- ⚠️ **Blocked on:** `eas init` (projectId) + real-device dev build to mint a token.
+
+### 2026-07-16 — Session persistence + nag cron prep (`96681ef`, `021ac28`)
+- **What:** AsyncStorage wired as `auth.storage` (`persistSession:true`) in
+  `src/lib/supabase.ts`; `pg_cron.sql` reworked to read the service_role bearer from
+  Vault (no secret inlined) with the real project ref.
+- **Verified:** typecheck ✅, bundle export ✅; Vault/pg_cron/pg_net extensions enabled ✅.
+- **Follow-up (done since):** operator ran the Vault + schedule steps →
+  `pester-nag-scheduler` active every 15 min ✅ (confirmed via `cron.job`).
+
+### 2026-07-16 — Host invite path + live voice-parse fix (`3ce211a`)
+- **What:** migration `0007_host_invite` (`create_invite`/`discard_invite` + `pairs`
+  realtime); `createInvite`/`discardInvite`/`reload` through provider + store;
+  `pair.tsx` mints a real code, shares it, flips live on join. `home.tsx` `capture()`
+  passes transcript + pair id to `parseVoice` (was empty `{}` → live 400) with a
+  local fallback.
+- **Verified:** typecheck ✅, bundle export ✅, **two-simulator live pair** (`JKT-215`
+  minted → joined → `active` with both members) ✅.
+- ⚠️ **Note:** live voice parse blocked by OpenAI 429 `insufficient_quota` (parked).
+
+---
+
 ## ✅ Done
 
 ### Step 1 — shell + components (complete)
