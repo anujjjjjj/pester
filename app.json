@@ -11,9 +11,12 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "backgroundColor": "#FBF1DA"
+      "backgroundColor": "#FBF1DA",
+      "usesAppleSignIn": true,
+      "bundleIdentifier": "com.pester.app"
     },
     "android": {
+      "package": "com.pester.app",
       "adaptiveIcon": {
         "backgroundColor": "#FBF1DA",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -29,7 +32,9 @@
       "expo-router",
       "expo-font",
       "expo-splash-screen",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-web-browser",
+      "expo-apple-authentication"
     ]
   }
 }

@@ -67,11 +67,40 @@ credential or dashboard toggle).
 | Service | Status | Needed for | Notes |
 |---|---|---|---|
 | **Supabase project** | ✅ live | auth, Postgres, realtime | Provisioned; schema/RLS/functions deployed; `.env` set. |
-| **Auth method** | ⏳ | S2 sign-in / any live session | Fastest: enable **Anonymous sign-ins** (signin.tsx already calls it). Or wire Apple + Google (OAuth-only, no email/password in v1). |
+| **Auth method** | ⚠️ code done | S2 sign-in / any live session | Client wired: native Apple + browser Google (`src/lib/auth.ts`). **Needs provider credentials** — see "OAuth setup" below. Anonymous sign-ins can stay enabled for dev. |
 | **OpenAI API key** | ⚠️ | voice pipeline | Key is set, but the account is **out of quota** — `parse-voice` returns 429 `insufficient_quota`. Add OpenAI billing/credits (or swap the LLM). App falls back to a canned parse meanwhile (no crash). Whisper + one LLM call → `{task, assignee, due, priority}`. |
-| **Nag cron** | ⏳ | escalation engine | Run `supabase/functions/pg_cron.sql` (project ref + service-role key) to start the 15-min schedule. |
-| **Expo Push / EAS** | ⏳ | nag delivery, dev builds, TestFlight | `expo-notifications` → `users.expo_push_token`. Scheduler no-ops delivery without a token. |
+| **Nag cron** | ✅ live | escalation engine | `pester-nag-scheduler` scheduled every 15 min (Vault-backed bearer). Verify with `select * from cron.job_run_details order by start_time desc`. |
+| **Expo Push / EAS** | ⚠️ code done | nag delivery, dev builds, TestFlight | Client wired (`src/lib/notifications.ts`). Needs `eas init` (sets `extra.eas.projectId`) + a dev build on a real device to mint a token; scheduler no-ops delivery without one. |
 | **Paywall (RevenueCat/StoreKit?)** | ⏳ | Pro (unlimited pairs) | Decision pending. `is_pro` is the flag it flips. Free tier = 1 pair (DB-enforced). |
+
+## OAuth setup (Apple native + Google browser)
+
+The client code is done (`src/lib/auth.ts`, wired into `app/signin.tsx`). Sign-in
+stays mocked/walkable until the provider credentials below exist. Bundle id is
+`com.pester.app` (app.json) — change it everywhere below if you own a different
+reverse-domain. Redirect deep link is `pester://auth-callback`.
+
+### Apple (native — `signInWithIdToken`)
+1. **Apple Developer Program** membership ($99/yr).
+2. Developer portal → **Identifiers → App ID** for `com.pester.app`, enable the
+   **Sign in with Apple** capability.
+3. Supabase → **Authentication → Providers → Apple** → enable, add `com.pester.app`
+   to **Authorized Client IDs**. (Native token validation needs no client secret —
+   Supabase checks the identity token's audience against that list.)
+4. Only runs on a **real iOS device via a dev build** (not Expo Go / simulator).
+
+### Google (browser — `signInWithOAuth`)
+1. **Google Cloud** project → configure the **OAuth consent screen**.
+2. **Credentials → Create OAuth client ID → Web application**. Authorized redirect
+   URI: `https://hjcubnfwmcmanqvluxjy.supabase.co/auth/v1/callback`.
+3. Supabase → **Authentication → Providers → Google** → enable, paste the Web
+   client ID + secret.
+4. Supabase → **Authentication → URL Configuration → Redirect URLs** → add
+   `pester://auth-callback` (and, for Expo Go dev, the `exp://…` URL Metro prints).
+
+### Verify
+Sign in on the device → a row appears in `auth.users` (`provider` = apple/google,
+not anonymous) and `public.users` is provisioned by the `handle_new_user` trigger.
 
 ## Data model (target, from spec §5 — not built yet)
 ```

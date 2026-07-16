@@ -4,7 +4,8 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BigButton, ProgressDots } from '../src/components';
-import { getSupabaseClient, isSupabaseConfigured } from '../src/lib/supabase';
+import { signInWithApple, signInWithGoogle, type AuthResult } from '../src/lib/auth';
+import { isSupabaseConfigured } from '../src/lib/supabase';
 import { border, color, inkAlpha, radius, shadow, space, type } from '../src/theme/tokens';
 
 /**
@@ -12,33 +13,39 @@ import { border, color, inkAlpha, radius, shadow, space, type } from '../src/the
  * app's voice even on a utility screen. Onboarding step 2 of 4.
  *
  * On the mock provider both buttons just advance to pairing (walkable UI). On
- * the live backend they establish a real Supabase session so the rest of the
- * flow (pairing, tasks, RLS) operates as the signed-in user. Anonymous sign-in
- * is the dev/session bootstrap; wiring native Apple/Google OAuth replaces the
- * signInAnonymously() call below (see docs/SETUP.md).
+ * the live backend Apple runs natively (signInWithIdToken) and Google via the
+ * browser flow; on success AppStore's onAuthStateChange reloads as the new user.
  */
 export default function SignIn() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
-  const proceed = async () => {
-    if (isSupabaseConfigured()) {
-      const sb = getSupabaseClient();
-      if (sb) {
-        setBusy(true);
-        const { error } = await sb.auth.signInAnonymously();
-        setBusy(false);
-        if (error) {
-          Alert.alert(
-            'Sign-in unavailable',
-            'Enable an auth method in Supabase (Authentication → Providers: turn on "Anonymous sign-ins", or wire Apple/Google) to sign in against the live backend.',
-          );
-          return;
-        }
-      }
+  // Run one of the OAuth flows, then advance. Cancel is a no-op (stay put);
+  // "unavailable"/error surface an alert. Mock backend just walks forward.
+  const runAuth = async (flow: () => Promise<AuthResult>, label: string) => {
+    if (!isSupabaseConfigured()) {
+      router.push('/pair');
+      return;
     }
-    router.push('/pair');
+    setBusy(true);
+    const result = await flow();
+    setBusy(false);
+    switch (result.status) {
+      case 'ok':
+        router.push('/pair');
+        return;
+      case 'cancelled':
+        return;
+      case 'unavailable':
+        Alert.alert(`${label} unavailable`, `${label} sign-in isn’t available on this device.`);
+        return;
+      default:
+        Alert.alert('Sign-in failed', result.message);
+    }
   };
+
+  const onApple = () => runAuth(signInWithApple, 'Apple');
+  const onGoogle = () => runAuth(signInWithGoogle, 'Google');
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -49,11 +56,11 @@ export default function SignIn() {
         <Text style={styles.note}>Just so your tasks don&rsquo;t vanish.</Text>
 
         <View style={styles.buttons}>
-          <BigButton label="Continue with Apple" variant="dark" onPress={proceed} disabled={busy} />
+          <BigButton label="Continue with Apple" variant="dark" onPress={onApple} disabled={busy} />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Continue with Google"
-            onPress={proceed}
+            onPress={onGoogle}
             disabled={busy}
             style={[styles.google, shadow.oauth]}
           >

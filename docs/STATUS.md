@@ -96,17 +96,20 @@ org `anuj.kabra2506's Org`, ap-southeast-1). See `supabase/README.md` → "Live 
 
 ## 🔌 Pending — remaining activation gates (need credentials/toggles)
 The backend is live but a few steps need secrets/toggles I can't set:
-1. **Enable an auth method** — Dashboard → Authentication → Providers → *Anonymous
-   sign-ins* (fastest; signin.tsx already uses it) OR wire Apple/Google. Until then the
-   live app boots to Welcome but can't sign in.
+1. **OAuth** — client wired ✅: native Apple (`expo-apple-authentication` →
+   `signInWithIdToken`) + browser Google (`signInWithOAuth` + `expo-web-browser`) in
+   `src/lib/auth.ts`, hooked into `app/signin.tsx`; app.json has `usesAppleSignIn`, the
+   plugins, and bundle id `com.pester.app`. **Needs provider credentials** (Apple Developer +
+   Google Cloud → Supabase providers) — full checklist in `docs/SETUP.md` → "OAuth setup".
+   Anonymous sign-in still works as the dev bootstrap until then.
 2. **`OPENAI_API_KEY`** — set, but the OpenAI account is **out of quota** (`parse-voice`
    returns 429 `insufficient_quota`). Add billing/credits on the OpenAI side, or swap the
    LLM call to another provider. Until then `home.tsx` `capture()` falls back to a local
    canned parse so the flow stays walkable (no crash).
-3. **Schedule the nag cron** — `supabase/functions/pg_cron.sql` is prepped (Vault-based,
-   real project ref filled in) and Vault/pg_cron/pg_net are enabled. **Still not scheduled**
-   — the operator must run STEP 1 (store service_role key in Vault) + STEP 2 (schedule) from
-   that file; the key can't be held here. `cron.job` is currently empty, so nags don't fire.
+3. ~~Schedule the nag cron~~ ✅ done — `pester-nag-scheduler` is scheduled every 15 min
+   (`cron.job` active=true), service_role bearer stored in Vault, `nag-scheduler` reached via
+   `pg_net`. Verify fires with `select * from cron.job_run_details order by start_time desc`.
+   (Delivery still needs push tokens — see #4.)
 4. **Push** — client wired ✅: `expo-notifications`+`expo-device` installed, `expo-notifications`
    config plugin added, `src/lib/notifications.ts` requests permission + fetches the Expo
    token, `provider.setPushToken`/`store.registerPush` persist it to `users.expo_push_token`
