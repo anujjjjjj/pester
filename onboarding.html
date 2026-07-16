@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pester — onboarding concept</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,800;1,500;1,600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#2B1B12; --butter:#FBF1DA; --butter-deep:#F3E3BF;
+    --tomato:#E23B27; --tomato-deep:#B2261A; --cobalt:#2C49D8;
+    --mint:#2E9E63; --note:#FFE066; --note-edge:#E8C33F;
+    --paper-line:rgba(43,27,18,.14); --bg:#231610;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--bg); color:var(--butter); font-family:'Figtree',sans-serif;
+    min-height:100vh; padding:56px 24px 80px;
+    background-image:radial-gradient(rgba(251,241,218,.05) 1px, transparent 1px);
+    background-size:26px 26px;
+  }
+  .wrap{max-width:1560px;margin:0 auto}
+  .masthead{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:24px;margin-bottom:14px}
+  h1{font-weight:800;font-size:clamp(44px,6vw,80px);line-height:.9;letter-spacing:-.02em;text-transform:uppercase}
+  h1 .bang{color:var(--tomato);display:inline-block;transform:rotate(8deg)}
+  .tagline{font-style:italic;font-weight:500;font-size:17px;color:var(--note);max-width:380px;line-height:1.4}
+  .rule{border:none;border-top:2px dashed rgba(251,241,218,.25);margin:26px 0 40px}
+
+  .screens{display:flex;flex-wrap:wrap;gap:40px;justify-content:center;align-items:flex-start}
+  .screen-col{display:flex;flex-direction:column;gap:14px;opacity:0;transform:translateY(18px);animation:rise .7s cubic-bezier(.2,.9,.3,1) forwards}
+  .screen-col:nth-child(2){animation-delay:.1s}
+  .screen-col:nth-child(3){animation-delay:.2s}
+  .screen-col:nth-child(4){animation-delay:.3s}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .screen-label{font-weight:600;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:rgba(251,241,218,.6);text-align:center}
+  .sub-label{font-size:12px;color:rgba(251,241,218,.45);text-align:center;max-width:300px;margin:0 auto;line-height:1.5}
+
+  .phone{
+    width:320px;height:640px;background:var(--butter);color:var(--ink);
+    border-radius:42px;border:8px solid #14100c;
+    box-shadow:0 30px 60px rgba(0,0,0,.5), inset 0 0 0 1.5px rgba(43,27,18,.2);
+    overflow:hidden;position:relative;display:flex;flex-direction:column;
+  }
+  .statusbar{display:flex;justify-content:space-between;padding:14px 26px 4px;font-size:12px;font-weight:600;opacity:.8}
+  .progress{display:flex;gap:6px;justify-content:center;padding:10px 0 0}
+  .progress i{width:22px;height:4px;border-radius:2px;background:rgba(43,27,18,.15);font-style:normal}
+  .progress i.on{background:var(--tomato)}
+
+  .btn{font-weight:800;font-size:15px;text-transform:uppercase;letter-spacing:.06em;border-radius:14px;padding:15px;text-align:center;border:3px solid var(--ink)}
+  .btn.primary{background:var(--tomato);color:var(--butter);box-shadow:0 5px 0 var(--ink)}
+  .btn.dark{background:var(--ink);color:var(--butter);box-shadow:0 5px 0 rgba(43,27,18,.35)}
+  .btn.line{background:transparent;color:var(--ink);font-weight:600;font-size:13px;border-width:2px;padding:12px;text-transform:none;letter-spacing:0}
+  .kicker{font-size:11px;letter-spacing:.2em;text-transform:uppercase;font-weight:600;color:var(--tomato)}
+  .h-display{font-weight:800;font-size:30px;line-height:1.05;text-transform:uppercase;letter-spacing:-.01em}
+  .spoken{font-style:italic;font-weight:600}
+
+  .sticky{
+    background:var(--note);border-radius:6px 18px 6px 16px;padding:16px 18px 14px;position:relative;
+    box-shadow:0 6px 14px rgba(43,27,18,.18);border-bottom:3px solid var(--note-edge);
+  }
+  .sticky::before{content:"";position:absolute;top:-9px;left:50%;transform:translateX(-50%);width:38px;height:14px;border-radius:7px;background:var(--cobalt);box-shadow:0 2px 4px rgba(0,0,0,.25)}
+
+  /* 01 welcome */
+  .welcome{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;padding:0 26px 10px;text-align:center}
+  .logo{font-weight:800;font-size:46px;text-transform:uppercase;letter-spacing:-.02em;line-height:.9}
+  .logo .bang{color:var(--tomato);display:inline-block;transform:rotate(8deg)}
+  .welcome .sticky{transform:rotate(-2deg);text-align:left;margin:0 6px}
+  .welcome .sticky .who{font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:600;opacity:.55;margin-bottom:3px}
+  .welcome .sticky .say{font-size:16.5px;line-height:1.3}
+  .welcome .sticky .say::before{content:"\201C"} .welcome .sticky .say::after{content:"\201D"}
+  .value{font-size:15px;line-height:1.5;color:rgba(43,27,18,.75);padding:0 6px}
+  .value b{color:var(--ink)}
+  .foot-cta{padding:0 22px 24px;display:flex;flex-direction:column;gap:10px}
+
+  /* 02 sign in */
+  .signin{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:0 24px}
+  .signin .h-display{text-align:center;margin-bottom:6px}
+  .signin .note-line{text-align:center;font-size:13px;color:rgba(43,27,18,.6);margin-bottom:14px}
+  .oauth{display:flex;align-items:center;justify-content:center;gap:10px;border:2.5px solid var(--ink);border-radius:14px;padding:14px;font-weight:600;font-size:15px;background:#fff;box-shadow:0 4px 0 rgba(43,27,18,.25)}
+  .legal{text-align:center;font-size:11px;color:rgba(43,27,18,.45);margin-top:16px;line-height:1.5}
+
+  /* 03 pair */
+  .pair{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:0 24px}
+  .pair .h-display{text-align:center}
+  .pair .sticky{transform:rotate(-1.5deg);text-align:center;padding:20px 18px}
+  .pair .code-label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;font-weight:600;opacity:.55}
+  .pair .code{font-weight:800;font-size:34px;letter-spacing:.12em;margin-top:4px}
+  .share{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:13px;color:var(--cobalt)}
+  .divider{display:flex;align-items:center;gap:10px;color:rgba(43,27,18,.4);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.1em}
+  .divider::before,.divider::after{content:"";flex:1;height:2px;background:var(--paper-line);border-radius:1px}
+  .code-input{display:flex;gap:8px;justify-content:center}
+  .code-input i{width:40px;height:50px;border:2.5px solid var(--ink);border-radius:10px;background:#fff;font-style:normal;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px}
+  .code-input i.empty{border-style:dashed;border-color:rgba(43,27,18,.35)}
+  .waiting{text-align:center;font-size:12px;color:rgba(43,27,18,.5);font-style:italic}
+
+  /* 04 first task */
+  .first{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:0 24px;text-align:center}
+  .transcript{font-style:italic;font-weight:500;font-size:18px;line-height:1.45;min-height:56px;padding:0 4px}
+  .caret{display:inline-block;width:2px;height:16px;background:var(--tomato);vertical-align:-3px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .parsed{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .pchip{font-size:12.5px;font-weight:600;border:2px solid var(--ink);border-radius:999px;padding:6px 13px;background:var(--note);display:flex;gap:6px;align-items:center}
+  .pchip.b{background:#D4DBFF}
+  .pchip .k{font-size:10px;letter-spacing:.12em;text-transform:uppercase;opacity:.55}
+  .mic{width:78px;height:78px;border-radius:50%;background:var(--tomato);border:3px solid var(--ink);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 var(--ink);position:relative;margin:6px auto 0}
+  .mic svg{width:30px;height:30px;fill:var(--butter)}
+  .mic::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--tomato);opacity:0;animation:ring 2.2s ease-out infinite}
+  @keyframes ring{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.35);opacity:0}}
+  .hint{font-size:12px;color:rgba(43,27,18,.5)}
+  .notif-card{
+    margin:0 4px;background:#fff;border:2px solid var(--ink);border-radius:14px;padding:12px 14px;text-align:left;
+    box-shadow:0 4px 0 rgba(43,27,18,.2);font-size:12.5px;line-height:1.45;
+  }
+  .notif-card b{font-size:13px}
+  .notif-card .row{display:flex;gap:12px;justify-content:flex-end;margin-top:8px;font-weight:800;font-size:12px;text-transform:uppercase}
+  .notif-card .row .ok{color:var(--tomato)}
+  .notif-card .row .no{color:rgba(43,27,18,.4)}
+
+  .foot{margin-top:64px;text-align:center;font-size:13px;color:rgba(251,241,218,.5)}
+  .foot b{color:var(--note);font-weight:600}
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+    .screen-col{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <h1>Onboarding<span class="bang">.</span></h1>
+    <p class="tagline">Rule: the user isn't onboarded until they're paired and one task exists. Four steps, under 60 seconds.</p>
+  </div>
+
+  <hr class="rule">
+
+  <div class="screens">
+
+    <!-- 01 WELCOME -->
+    <div class="screen-col">
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+        <div class="progress"><i class="on"></i><i></i><i></i><i></i></div>
+        <div class="welcome">
+          <div class="logo">Pester<span class="bang">!</span></div>
+          <div class="sticky">
+            <div class="who">Mum · just now</div>
+            <div class="say">Don't forget the milk again please</div>
+          </div>
+          <p class="value">They ask once.<br><b>We do the nagging.</b><br>You stay out of trouble.</p>
+        </div>
+        <div class="foot-cta">
+          <div class="btn primary">Get started</div>
+          <div class="btn line">I have an invite code</div>
+        </div>
+      </div>
+      <div class="screen-label">01 · Welcome</div>
+      <p class="sub-label">One promise, one sticky note, two ways in. "I have an invite code" jumps straight to code entry — half your users arrive via a share link.</p>
+    </div>
+
+    <!-- 02 SIGN IN -->
+    <div class="screen-col">
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+        <div class="progress"><i class="on"></i><i class="on"></i><i></i><i></i></div>
+        <div class="signin">
+          <div class="h-display">Two taps,<br>no forms.</div>
+          <div class="note-line">Just so your tasks don't vanish.</div>
+          <div class="oauth"> Continue with Apple</div>
+          <div class="oauth">G&nbsp; Continue with Google</div>
+          <p class="legal">By continuing you agree to be lovingly pestered.<br>Terms · Privacy</p>
+        </div>
+      </div>
+      <div class="screen-label">02 · Sign in</div>
+      <p class="sub-label">OAuth only. No email/password path in v1. Copy stays in the app's voice even on utility screens.</p>
+    </div>
+
+    <!-- 03 PAIR -->
+    <div class="screen-col">
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+        <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+        <div class="pair">
+          <div class="h-display">Who's<br>pestering who?</div>
+          <div class="sticky">
+            <div class="code-label">Your invite code</div>
+            <div class="code">FRJ-482</div>
+          </div>
+          <div class="share">↗ Share on WhatsApp</div>
+          <div class="divider">or enter theirs</div>
+          <div class="code-input"><i>K</i><i>T</i><i class="empty"></i><i class="empty"></i><i class="empty"></i><i class="empty"></i></div>
+          <p class="waiting">Waiting for them to join… we'll buzz you.</p>
+        </div>
+      </div>
+      <div class="screen-label">03 · Pair up</div>
+      <p class="sub-label">The code lives on a sticky note — the brand object. The WhatsApp share message is pre-written as a joke, not a system message: it's the viral loop.</p>
+    </div>
+
+    <!-- 04 FIRST TASK -->
+    <div class="screen-col">
+      <div class="phone">
+        <div class="statusbar"><span>9:41</span><span>●●●</span></div>
+        <div class="progress"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        <div class="first">
+          <div>
+            <div class="kicker">Paired with Aisha ✓</div>
+            <div class="h-display">Say the<br>first thing.</div>
+          </div>
+          <div class="transcript">"Remind Aisha to book the dentist before Friday"<span class="caret"></span></div>
+          <div class="parsed">
+            <div class="pchip"><span class="k">Task</span> Book the dentist</div>
+            <div class="pchip b"><span class="k">Who</span> Aisha</div>
+            <div class="pchip b"><span class="k">Due</span> Fri</div>
+          </div>
+          <div class="mic"><svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 1 0-8 0v5a4 4 0 0 0 4 4zm6-4a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.94V22h2v-3.06A8 8 0 0 0 20 11h-2z"/></svg></div>
+          <p class="hint">Hold to talk · release to confirm · or type instead</p>
+          <div class="notif-card">
+            <b>Want us to do the pestering?</b><br>Allow notifications so the nags reach them, not you.
+            <div class="row"><span class="no">Later</span><span class="ok">Allow</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="screen-label">04 · First task + permission</div>
+      <p class="sub-label">Voice tutorial and first task are the same moment. Notification permission is asked only AFTER the task exists — when the reason is obvious.</p>
+    </div>
+
+  </div>
+
+  <p class="foot">Progress dots use <b>nag-heat red</b> — the only red on these screens. Onboarding ends on the Home screen with one real task already on the fridge, never on an empty state.</p>
+
+</div>
+</body>
+</html>

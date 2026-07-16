@@ -1,0 +1,146 @@
+# Build status
+
+Snapshot of what's done and what's pending. Update this as you go — it's the
+handoff doc between sessions.
+
+Build order reference (spec §6):
+1. Shell + fonts + tokens + core components
+2. Auth (Apple/Google via Supabase) + pairing S1–S3 incl. waiting state
+3. Task CRUD + Home + Detail (typed input first)
+4. Voice capture → Whisper → parse → ParsedChips confirm
+5. Nag engine: scheduled pushes, escalation, done-loop, renegotiation
+6. Tone system + settings; polish
+7. TestFlight with one real pair
+
+---
+
+## ✅ Done
+
+### Step 1 — shell + components (complete)
+- Expo Router shell, Figtree fonts loaded in `app/_layout.tsx`, splash gated on fonts.
+- `src/theme/tokens.ts` — every locked design token from spec §1.
+- `src/hooks/useReduceMotion.ts` — accessibility hook.
+- **All components** in `src/components/` (see ARCHITECTURE.md for the list):
+  StickyTask, PatienceMeter, BigButton, MicButton, ParsedChip, ToneSelector,
+  NagLadder, Tabs, CodeSticky, CodeInput, VoiceSheet, ProgressDots, Caret.
+- Dev gallery at `app/dev/components.tsx` (route `/dev/components`) renders every
+  component in every state.
+
+### Step 2 (UI only) — onboarding S1–S4 (complete, mocked)
+- `app/index.tsx` — **S1 Welcome** (hero sticky, two CTAs; "invite code" → `pair?mode=code`).
+- `app/signin.tsx` — **S2 Sign in** (Apple dark button + Google white pill; OAuth-only, mocked → advances to pair).
+- `app/pair.tsx` — **S3 Pair up** (CodeSticky, WhatsApp share, CodeInput, waiting state). Live: mints the host's real code via `createInvite` on mount, shares it, and a `pairs` realtime sub flips to first-task when member_b joins; joining "theirs" fires `join_pair` + discards the host's own invite. Mock: any 6 chars → paired with "Aisha".
+- `app/first-task.tsx` — **S4 First task** (transcript+caret, ParsedChips, mic reveals task on release, notif card gated to after-task). Has a `demo=1` param that starts in the populated state for previewing.
+
+### Step 3 — domain + store + data layer (complete)
+- `src/domain/` — `types.ts` (schema-mirroring model, the frontend↔backend contract),
+  `format.ts` (relative time / due labels), `heat.ts` (task heat, days-overdue,
+  nag-ladder projection of spec §4), `tone.ts` (3 tones × each step notification copy).
+- `src/data/` — `DataProvider` interface + `mockProvider` (seeded multi-pair Pro
+  account, walkable today) + `supabaseProvider` (real, dormant until env is set) +
+  `index.ts` picker. `src/lib/supabase.ts` loads the client via an obfuscated require
+  so the bundle never hard-depends on the not-yet-installed package.
+- `src/store/AppStore.tsx` — Context + actions (create/done/cancel task, propose &
+  resolve deadline, add/update/unpair, toggle Pro, parseVoice) + pure selectors
+  (`counterpartId`, `canAddPair`, `sortByUrgency`). Wrapped around the router in `_layout.tsx`.
+
+### Step 4 — screens S5–S8 + paywall (complete, mock-backed)
+- `app/home.tsx` — **S5 Home "The Fridge"**: For me / By me `Tabs` with live counts,
+  per-pair filter chips (magnet dots, only at 2+ pairs), overdue-first sort, dynamic
+  count kicker, empty state, "+ Add someone" (paywall-gated), mic → VoiceSheet.
+- **S7 VoiceSheet** wired inside Home (`VoiceFlow`): hold-to-capture → parse → editable
+  ParsedChips, unresolved WHO opens `PersonPicker` (never guesses), typing fallback,
+  "Put it on the fridge" creates the task.
+- `app/task/[id].tsx` — **S6 Task detail "The Nag Ladder"**: 21px spoken note (overdue
+  variant + stamp), `NagLadder` from `buildNagLadder`, `ToneSelector` (writes pair tone),
+  "Done — tell X ✓" (mint, fires the done-loop copy), "Ask for more time" → deadline
+  proposal, assigner-side approve/decline card, cancel.
+- `app/settings/index.tsx` + `app/settings/[pairId].tsx` — **S8 Settings**: account
+  (name, notifications, Pro toggle, sign out, delete) + per-pair (tone, magnet,
+  quiet-hours presets, record-my-voice [Pro-gated], unpair).
+- `app/paywall.tsx` — **Pro paywall**: reached when a free user adds a 2nd pair;
+  "Go Pro" flips `is_pro` and continues to pairing.
+- New components: `PersonPicker`; `VoiceSheet` gained additive `overlay`/`footer` slots.
+
+### Step 5 — Supabase backend (LIVE — provisioned + deployed)
+Hosted project `hjcubnfwmcmanqvluxjy` (`https://hjcubnfwmcmanqvluxjy.supabase.co`,
+org `anuj.kabra2506's Org`, ap-southeast-1). See `supabase/README.md` → "Live project".
+- `supabase/migrations/` **applied 0001–0007**: `0001_init` (schema §5, FKs, indexes,
+  realtime on `tasks`+`deadline_proposals`), `0002_rls` (members-only RLS via
+  `is_pair_member()`, task-transition + proposal authority, `join_pair(code)` RPC),
+  `0003_free_tier` (1-active-pair trigger for non-Pro), **`0004_auth_trigger`**
+  (`handle_new_user` provisions `public.users` on OAuth/anon sign-up — this closed a
+  gap: nothing populated the profile row before), **`0005_hardening`** + **`0006`**
+  (advisor fixes: locked-down function EXECUTE grants, `(select auth.uid())` RLS,
+  covering FK indexes), **`0007_host_invite`** (`create_invite()` get-or-creates the
+  host's waiting pair with a minted unique code + magnet color; `discard_invite()`
+  drops it if the host joins someone else's code instead; `pairs` added to realtime so
+  S3 flips live when member_b joins). Verified live end-to-end across two simulators —
+  host minted `JKT-215`, joiner entered it, pair flipped `active`.
+- `supabase/functions/` **deployed ACTIVE**: `parse-voice`, `nag-scheduler`, `send-nag`.
+  Extracted the Expo sender into `_shared/push.ts` (was imported from
+  `send-nag/index.ts`, which double-invoked `Deno.serve` in the scheduler isolate — a
+  latent bug, now fixed). `_shared/tone.ts` stays a verbatim port of `src/domain/tone.ts`.
+- **Client wired live**: `@supabase/supabase-js` installed; `src/lib/supabase.ts` now
+  imports it statically (the old obfuscated `require` kept Metro from bundling it, so the
+  client would never have constructed); `src/data/database.types.ts` generated from the
+  live schema; `.env` holds URL + anon key so `src/data/index.ts` selects the Supabase
+  provider. `supabaseProvider.load()` tolerates no-session (empty snapshot, no boot hang);
+  `AppStore` reloads on `onAuthStateChange`; `app/signin.tsx` establishes a real session
+  via `signInAnonymously()` when configured.
+- Security advisors: all anon/trigger-function exposures revoked; the 3 remaining WARNs
+  (`is_pair_member`/`shares_pair_with`/`join_pair` executable by `authenticated`, `pg_net`
+  in `public`) are intentional (see supabase/README.md follow-ups). Typecheck + `expo export` green.
+
+---
+
+## 🔌 Pending — remaining activation gates (need credentials/toggles)
+The backend is live but a few steps need secrets/toggles I can't set:
+1. **Enable an auth method** — Dashboard → Authentication → Providers → *Anonymous
+   sign-ins* (fastest; signin.tsx already uses it) OR wire Apple/Google. Until then the
+   live app boots to Welcome but can't sign in.
+2. **`OPENAI_API_KEY`** — set, but the OpenAI account is **out of quota** (`parse-voice`
+   returns 429 `insufficient_quota`). Add billing/credits on the OpenAI side, or swap the
+   LLM call to another provider. Until then `home.tsx` `capture()` falls back to a local
+   canned parse so the flow stays walkable (no crash).
+3. **Schedule the nag cron** — run `supabase/functions/pg_cron.sql` in the SQL editor
+   with the real project ref + service-role key (not scheduled yet).
+4. **Push** — add `expo-notifications` + write `users.expo_push_token`; add
+   `expo-av`/recording for the voice pipeline & paid voice notes.
+5. ~~Wire `join_pair` client-side~~ ✅ done — `supabaseProvider.joinPair()` + store
+   action + `app/pair.tsx` call `rpc('join_pair')` (live only). ~~Mint a real host invite
+   code in onboarding~~ ✅ done (`0007_host_invite` + `createInvite`/`discardInvite`;
+   `pair.tsx` mints on mount, shares it, and flips live via a `pairs` realtime sub).
+6. **Persist sessions** — add `@react-native-async-storage/async-storage` as `auth.storage`
+   (currently in-memory; anon sign-in mints a fresh user each launch).
+7. Consider `pairs.timezone` (scheduler treats 9am/quiet-hours as UTC — see supabase/README.md).
+8. Pick the paywall provider (RevenueCat/StoreKit) — `is_pro` is the flag it should flip.
+
+## 📱 Pending — delivery
+- Development build for physical devices (SDK 57 not on public Expo Go — see SETUP.md).
+- TestFlight with one real pair (step 7).
+
+---
+
+## Decisions still needed from the product owner
+- **Pro/paywall**: RevenueCat vs StoreKit vs deferred (shapes the data layer).
+- Confirm OAuth providers final (Apple + Google assumed).
+
+## Notes / tech debt
+- **MicButton** mic glyph is drawn from Views (dependency-free). For pixel-faithful
+  icons, add `react-native-svg` + the spec's path later.
+- **StickyTask** gained `showMeta` (hide due+meter, for the Welcome hero) and
+  `rotate` (override rotation) props — backward compatible.
+- `app/first-task.tsx` `demo=1` param is a dev preview hook; remove or keep as you like.
+- **`app/home.tsx` is now the full S5** (the old stub is gone). Onboarding's
+  `first-task` still `router.replace('/home')`s onto it; the fridge is pre-seeded
+  by the mock provider so it's never empty (the S4 task isn't persisted into the
+  store yet — wire `app.createTask` into first-task if you want continuity).
+- **Mock seed** (`src/data/mockProvider.ts`) is a **Pro** account with 3 pairs so the
+  multi-pair fridge shows by default. Flip Pro off in Settings to exercise the
+  free-tier + paywall path (1-pair limit is enforced by `canAddPair`).
+- **Renegotiation** approve/decline is implemented on both sides, but the full loop
+  needs two accounts (a single mock user can't act as the counterpart). The
+  assignee→propose→pending path is fully walkable solo.
+- Scheduler timing in `heat.ts::nagSchedule` and `supabase/functions/nag-scheduler`
+  are intentionally parallel — change both if you change the ladder.

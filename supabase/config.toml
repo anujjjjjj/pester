@@ -1,0 +1,100 @@
+# Pester — Supabase CLI project config.
+# Docs: https://supabase.com/docs/guides/cli/config
+# Run `supabase start` (local stack) / `supabase db reset` / `supabase functions serve`.
+
+project_id = "pester"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+# Match production major version. Bump when you upgrade the hosted DB.
+major_version = 15
+
+[db.pooler]
+enabled = false
+
+[studio]
+enabled = true
+port = 54323
+
+[realtime]
+enabled = true
+# spec §5: clients subscribe to `tasks` per pair (both members). The
+# `supabase_realtime` publication is populated in 0001_init.sql.
+
+[storage]
+enabled = true
+# `voice_notes.audio_url` points at objects in the (paid-feature) voice bucket.
+file_size_limit = "50MiB"
+
+# ---------------------------------------------------------------------------
+# Auth — OAuth only, no email/password in v1 (spec S2).
+# ---------------------------------------------------------------------------
+[auth]
+enabled = true
+# The deep-link scheme the Expo app uses to receive the OAuth redirect.
+site_url = "pester://auth-callback"
+additional_redirect_urls = ["pester://auth-callback", "exp://127.0.0.1:8081"]
+jwt_expiry = 3600
+enable_signup = true
+# Anonymous sign-in is the dev/session bootstrap (app/signin.tsx calls
+# signInAnonymously()) until native Apple/Google OAuth is wired. Push this to the
+# hosted project with `supabase config push`, or toggle it in Dashboard →
+# Authentication → Providers → "Anonymous sign-ins".
+enable_anonymous_sign_ins = true
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false
+
+# Apple sign-in (S2). Set values via env / dashboard; do not commit secrets.
+[auth.external.apple]
+enabled = true
+client_id = "env(SUPABASE_AUTH_APPLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_APPLE_SECRET)"
+# redirect_uri = "https://<project-ref>.supabase.co/auth/v1/callback"
+
+# Google sign-in (S2).
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_GOOGLE_SECRET)"
+# skip_nonce_check = false
+
+# ---------------------------------------------------------------------------
+# Edge Functions runtime (parse-voice, nag-scheduler, send-nag).
+# ---------------------------------------------------------------------------
+[functions]
+# parse-voice and nag-scheduler hold their own secrets and are invoked by the
+# app / cron; verify_jwt is per-function below.
+
+[functions.parse-voice]
+verify_jwt = true
+
+[functions.send-nag]
+verify_jwt = true
+
+# nag-scheduler is invoked by pg_cron with the service-role key (see pg_cron.sql),
+# not by an end user, so it does not require an end-user JWT.
+[functions.nag-scheduler]
+verify_jwt = false
+
+[edge_runtime]
+enabled = true
+# "oneshot" for local dev hot-reload; "per_worker" for load testing.
+policy = "oneshot"
+inspector_port = 8083
+
+# ---------------------------------------------------------------------------
+# pg_cron / pg_net — the nag scheduler runs every 15 min (spec §4).
+# Enabled as Postgres extensions in migrations; the schedule lives in
+# functions/pg_cron.sql. On hosted Supabase, enable pg_cron + pg_net from
+# Dashboard → Database → Extensions if not already on.
+# ---------------------------------------------------------------------------
