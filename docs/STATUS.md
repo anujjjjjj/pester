@@ -19,6 +19,17 @@ Build order reference (spec §6):
 Newest first. Each entry = one commit on `main`; ✅ = verified this session, ⚠️ =
 code complete but blocked on external credential/build to run live.
 
+### 2026-07-17 — Paywall = RevenueCat
+- **What:** `src/lib/purchases.ts` (configure with Supabase uid, purchase/restore,
+  graceful no-op without key); `store.goPro`/`restorePurchases`; `paywall.tsx` runs the
+  real purchase with a local-unlock fallback + Restore link; edge function
+  `revenuecat-webhook` flips `users.is_pro` (event-type → on/off, keyed by app_user_id);
+  `.env.example` gains the RC public keys. Installed `react-native-purchases` (autolinks).
+- **Verified:** typecheck ✅, bundle export ✅, webhook deployed + reachable (returns the
+  auth guard until `REVENUECAT_WEBHOOK_SECRET` is set) ✅.
+- ⚠️ **Blocked on:** RC account + public keys, store products/offering + `pro` entitlement,
+  `REVENUECAT_WEBHOOK_SECRET`, dev build. Checklist in SETUP.md → "Paywall (RevenueCat)".
+
 ### 2026-07-17 — OAuth sign-in (`060f6de`)
 - **What:** native Apple (`expo-apple-authentication` → `signInWithIdToken`) +
   browser Google (`signInWithOAuth` + `expo-web-browser` → `pester://auth-callback`)
@@ -120,7 +131,8 @@ org `anuj.kabra2506's Org`, ap-southeast-1). See `supabase/README.md` → "Live 
   drops it if the host joins someone else's code instead; `pairs` added to realtime so
   S3 flips live when member_b joins). Verified live end-to-end across two simulators —
   host minted `JKT-215`, joiner entered it, pair flipped `active`.
-- `supabase/functions/` **deployed ACTIVE**: `parse-voice`, `nag-scheduler`, `send-nag`.
+- `supabase/functions/` **deployed ACTIVE**: `parse-voice`, `nag-scheduler`, `send-nag`,
+  `revenuecat-webhook` (verify_jwt off — RevenueCat authenticates via the shared secret).
   Extracted the Expo sender into `_shared/push.ts` (was imported from
   `send-nag/index.ts`, which double-invoked `Deno.serve` in the scheduler isolate — a
   latent bug, now fixed). `_shared/tone.ts` stays a verbatim port of `src/domain/tone.ts`.
@@ -169,7 +181,11 @@ The backend is live but a few steps need secrets/toggles I can't set:
    wired as `auth.storage` (`persistSession:true`) in `src/lib/supabase.ts`; sessions now
    survive app restarts (needs a dev build / device to observe — native module).
 7. Consider `pairs.timezone` (scheduler treats 9am/quiet-hours as UTC — see supabase/README.md).
-8. Pick the paywall provider (RevenueCat/StoreKit) — `is_pro` is the flag it should flip.
+8. **Paywall = RevenueCat** (decided). Single `pro` entitlement → webhook edge function
+   flips `users.is_pro` (existing free-tier trigger + UI unchanged). Client via
+   `react-native-purchases` driving the existing branded `paywall.tsx` (not RC's prebuilt
+   UI). Blocked on: RC account + API keys, store products (App Store Connect / Play), and a
+   dev build. See SETUP.md → "Paywall (RevenueCat)".
 
 ## 📱 Pending — delivery
 - Development build for physical devices (SDK 57 not on public Expo Go — see SETUP.md).
@@ -178,7 +194,7 @@ The backend is live but a few steps need secrets/toggles I can't set:
 ---
 
 ## Decisions still needed from the product owner
-- **Pro/paywall**: RevenueCat vs StoreKit vs deferred (shapes the data layer).
+- ~~Pro/paywall provider~~ ✅ **RevenueCat** (2026-07-17).
 - Confirm OAuth providers final (Apple + Google assumed).
 
 ## Notes / tech debt

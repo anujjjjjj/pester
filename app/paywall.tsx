@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BigButton } from '../src/components';
@@ -8,17 +9,46 @@ import { border, color, inkAlpha, magnetColor, radius, space, type } from '../sr
 
 /**
  * Pro paywall (spec §3/§5) — reached when a free-tier user tries to add a second
- * pair (free = 1 active pair; Pro = unlimited). Going Pro flips `is_pro` and
- * drops the user straight into pairing. Payment (RevenueCat/StoreKit) is a
- * pending product decision — here "Go Pro" just unlocks locally.
+ * pair (free = 1 active pair; Pro = unlimited). "Go Pro" runs the RevenueCat
+ * purchase; on success is_pro flips (webhook server-side + optimistic locally)
+ * and we drop into pairing. When billing isn't set up yet (no RC key / mock),
+ * it falls back to unlocking locally so the flow stays walkable.
  */
 export default function Paywall() {
   const router = useRouter();
   const app = useApp();
+  const [busy, setBusy] = useState(false);
 
   const goPro = async () => {
-    await app.setPro(true);
-    router.replace('/pair');
+    if (busy) return;
+    setBusy(true);
+    const result = await app.goPro();
+    setBusy(false);
+    switch (result.status) {
+      case 'ok':
+        router.replace('/pair');
+        return;
+      case 'cancelled':
+        return; // stay on the paywall
+      case 'unavailable':
+        // Billing not configured yet (no RC key / mock) — unlock locally so the
+        // walkable flow and dev/mock backend still work.
+        await app.setPro(true);
+        router.replace('/pair');
+        return;
+      default:
+        Alert.alert('Purchase failed', result.message);
+    }
+  };
+
+  const onRestore = async () => {
+    if (busy) return;
+    setBusy(true);
+    const result = await app.restorePurchases();
+    setBusy(false);
+    if (result.status === 'ok' && result.isPro) router.replace('/pair');
+    else if (result.status === 'ok') Alert.alert('Nothing to restore', 'No previous Pro purchase found.');
+    else if (result.status === 'error') Alert.alert('Restore failed', result.message);
   };
 
   const current = activePairs(app.pairs)[0];
@@ -42,10 +72,15 @@ export default function Paywall() {
       </View>
 
       <View style={styles.footer}>
-        <BigButton label="Go Pro" variant="primary" onPress={goPro} />
-        <Pressable onPress={() => router.back()} accessibilityRole="button" style={styles.later}>
-          <Text style={styles.laterText}>Maybe later</Text>
-        </Pressable>
+        <BigButton label="Go Pro" variant="primary" onPress={goPro} disabled={busy} />
+        <View style={styles.footerLinks}>
+          <Pressable onPress={onRestore} accessibilityRole="button" disabled={busy} hitSlop={8}>
+            <Text style={styles.laterText}>Restore</Text>
+          </Pressable>
+          <Pressable onPress={() => router.back()} accessibilityRole="button" disabled={busy} hitSlop={8}>
+            <Text style={styles.laterText}>Maybe later</Text>
+          </Pressable>
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -113,8 +148,10 @@ const styles = StyleSheet.create({
     paddingBottom: space.lg,
     gap: space.sm,
   },
-  later: {
-    alignSelf: 'center',
+  footerLinks: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: space.xxl,
     paddingVertical: space.sm,
   },
   laterText: {

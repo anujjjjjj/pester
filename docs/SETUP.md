@@ -71,7 +71,7 @@ credential or dashboard toggle).
 | **OpenAI API key** | ⚠️ | voice pipeline | Key is set, but the account is **out of quota** — `parse-voice` returns 429 `insufficient_quota`. Add OpenAI billing/credits (or swap the LLM). App falls back to a canned parse meanwhile (no crash). Whisper + one LLM call → `{task, assignee, due, priority}`. |
 | **Nag cron** | ✅ live | escalation engine | `pester-nag-scheduler` scheduled every 15 min (Vault-backed bearer). Verify with `select * from cron.job_run_details order by start_time desc`. |
 | **Expo Push / EAS** | ⚠️ code done | nag delivery, dev builds, TestFlight | Client wired (`src/lib/notifications.ts`). Needs `eas init` (sets `extra.eas.projectId`) + a dev build on a real device to mint a token; scheduler no-ops delivery without one. |
-| **Paywall (RevenueCat/StoreKit?)** | ⏳ | Pro (unlimited pairs) | Decision pending. `is_pro` is the flag it flips. Free tier = 1 pair (DB-enforced). |
+| **Paywall (RevenueCat)** | ⚠️ code done | Pro (unlimited pairs) | Client (`react-native-purchases`) + webhook (`revenuecat-webhook`, deployed) done. Needs RC account/keys + store products + `REVENUECAT_WEBHOOK_SECRET`. See "Paywall (RevenueCat)" below. |
 
 ## OAuth setup (Apple native + Google browser)
 
@@ -101,6 +101,29 @@ reverse-domain. Redirect deep link is `pester://auth-callback`.
 ### Verify
 Sign in on the device → a row appears in `auth.users` (`provider` = apple/google,
 not anonymous) and `public.users` is provisioned by the `handle_new_user` trigger.
+
+## Paywall (RevenueCat)
+
+Code is done: client `src/lib/purchases.ts` drives the branded `paywall.tsx`
+(Go Pro + Restore); `revenuecat-webhook` edge function (deployed, `verify_jwt`
+off) is server-authoritative for `users.is_pro`. One entitlement: **`pro`**.
+Without an RC key the paywall unlocks locally (dev/mock), so nothing breaks pre-setup.
+
+1. **RevenueCat account** → create the project; add **App Store** (and Play) apps.
+2. **App Store Connect**: create the auto-renewing subscription product(s); link
+   them in RC under an **Offering** whose current package is the Pro sub. Create an
+   **Entitlement** `pro` attached to those products.
+3. **API keys** → RC → API keys → copy the **public** app-specific keys into `.env`:
+   `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`.
+4. **Webhook** → RC → Integrations → Webhooks →
+   URL `https://hjcubnfwmcmanqvluxjy.supabase.co/functions/v1/revenuecat-webhook`,
+   set an **Authorization** header value, and store the same value server-side:
+   `supabase secrets set REVENUECAT_WEBHOOK_SECRET=<that-value>`.
+   (Until set, the webhook returns 500 "not configured" — verified.)
+5. Needs a **dev build** on a real device to test purchases (StoreKit; sandbox account).
+
+Client sets RevenueCat's `app_user_id` = Supabase uid, so the webhook flips the
+right `users` row with no extra mapping. `setPro` stays as the dev/mock toggle.
 
 ## Data model (target, from spec §5 — not built yet)
 ```

@@ -17,6 +17,7 @@ import { getProvider, providerKind } from '../data';
 import type { AddPairInput, CreateTaskInput, PairPatch } from '../data/provider';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { registerForPushNotifications, type PushRegistration } from '../lib/notifications';
+import { purchasePro, restorePro, type PurchaseResult } from '../lib/purchases';
 import { heatOf } from '../domain/heat';
 import type {
   AppSnapshot,
@@ -47,6 +48,11 @@ type Actions = {
   updatePair: (pairId: ID, patch: PairPatch) => Promise<Pair>;
   unpair: (pairId: ID) => Promise<void>;
   setPro: (isPro: boolean) => Promise<void>;
+  /** Buy Pro via RevenueCat. On success is_pro is also flipped server-side by the
+   *  webhook; we reflect it locally for instant unlock. Returns the outcome. */
+  goPro: () => Promise<PurchaseResult>;
+  /** Restore prior purchases (App Store requirement). */
+  restorePurchases: () => Promise<PurchaseResult>;
   /** Request push permission + persist the Expo token. Returns the outcome so the
    *  caller can surface "not on this simulator" / "denied" without crashing. */
   registerPush: () => Promise<PushRegistration>;
@@ -230,6 +236,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [provider],
   );
 
+  const reflectPro = useCallback(() => {
+    setSnap((s) => (s ? { ...s, me: { ...s.me, is_pro: true } } : s));
+  }, []);
+
+  const goPro = useCallback<Actions['goPro']>(async () => {
+    const result = await purchasePro(snap?.me.id ?? '');
+    if (result.status === 'ok' && result.isPro) reflectPro();
+    return result;
+  }, [snap?.me.id, reflectPro]);
+
+  const restorePurchases = useCallback<Actions['restorePurchases']>(async () => {
+    const result = await restorePro(snap?.me.id ?? '');
+    if (result.status === 'ok' && result.isPro) reflectPro();
+    return result;
+  }, [snap?.me.id, reflectPro]);
+
   const registerPush = useCallback<Actions['registerPush']>(async () => {
     const result = await registerForPushNotifications();
     if (result.status === 'ok') {
@@ -271,6 +293,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updatePair,
       unpair,
       setPro,
+      goPro,
+      restorePurchases,
       registerPush,
       parseVoice,
       reload,
@@ -289,6 +313,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updatePair,
     unpair,
     setPro,
+    goPro,
+    restorePurchases,
     registerPush,
     parseVoice,
     reload,
