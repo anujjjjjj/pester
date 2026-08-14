@@ -84,6 +84,7 @@ export interface DataProvider {
   joinPair(code: string): Promise<{ pair: Pair; counterpart: User }>;
 
   updatePair(pairId: ID, patch: PairPatch): Promise<Pair>;
+  /** Soft-delete: flips the pair's status to 'ended'. Tasks (and their history) are kept. */
   unpair(pairId: ID): Promise<ID>;
 
   /** Toggle Pro (paywall / dev). Free tier = 1 active pair. */

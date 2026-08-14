@@ -72,7 +72,8 @@ create policy users_update on public.users
 -- pairs — a member can read the pair. Insert: creator must be self and a member.
 -- Update: any member (to flip status, set tone/quiet hours, join as member_b).
 -- The free-tier 1-active-pair limit is enforced by a trigger (0003_free_tier.sql).
--- No client delete; unpair is a status/flag change handled in app logic.
+-- No client delete; unpair sets status = 'ended' (0008_soft_unpair.sql) so task
+-- history survives instead of being wiped by the tasks.pair_id cascade.
 -- ===========================================================================
 drop policy if exists pairs_select on public.pairs;
 create policy pairs_select on public.pairs

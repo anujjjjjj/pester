@@ -19,6 +19,40 @@ Build order reference (spec §6):
 Newest first. Each entry = one commit on `main`; ✅ = verified this session, ⚠️ =
 code complete but blocked on external credential/build to run live.
 
+### 2026-08-08 — Unpair is a soft delete (`0008_soft_unpair`)
+- **What:** unpair used to `DELETE` the `pairs` row, which cascaded through
+  `tasks.pair_id` and wiped the shared history — and was dead code anyway (no
+  `pairs_delete` RLS policy exists, so it silently hit 0 rows). Now `PairStatus`
+  gains `'ended'` and unpair does `UPDATE pairs SET status='ended'`, which the
+  existing `pairs_update` policy already permits. Both members keep read access,
+  so the history survives.
+- **Everything that had to follow the status change:**
+  - `activePairs()` already hid ended pairs from the lists, but tasks were keyed
+    only on `status='open'` — new selector `tasksInActivePairs()` (AppStore) is
+    now the base for both Home tabs, so an ended pair's tasks leave the fridge.
+  - `nag-scheduler` joined `pairs` without reading its status → it would have
+    nagged forever after an unpair. Now selects `pairs.status` and skips
+    non-active pairs (new `skipped_ended` counter in the run summary).
+  - Free-tier count excludes `'ended'`, so unpairing frees the slot instead of
+    permanently consuming it.
+  - New trigger `trg_pair_end_is_final`: `'ended'` is one-way from the client.
+    Without it a free user could end a pair and flip it back to `'active'`,
+    never passing the INSERT-time free-tier trigger → 2 live pairs for free.
+    service_role/admin connections keep an escape hatch.
+  - New trigger `trg_task_pair_active`: no new tasks in an ended pair.
+    `tasks_insert` only checks membership, and membership survives the soft
+    delete, so the DB (not just the client filter) has to say no.
+- **Verified:** typecheck ✅, bundle export ✅, migration applied live ✅.
+  Exercised against the live DB as a real member (rolled back after): member can
+  end ✅, reopen blocked ✅, task insert into ended pair blocked ✅, pair + task
+  history still readable ✅, free user refused a 2nd pair while one is active ✅
+  and allowed a fresh invite after ending ✅. `nag-scheduler` redeployed (v3,
+  ACTIVE) and invoked — returns `skipped_ended` ✅.
+- ⚠️ **Known limit:** the *counterpart's* app doesn't learn about the unpair
+  until it reloads — AppStore has no global realtime subscription (it reloads on
+  mount + auth change only), so this is the same staleness as any other
+  cross-device change, not new to this work.
+
 ### 2026-07-17 — Paywall = RevenueCat
 - **What:** `src/lib/purchases.ts` (configure with Supabase uid, purchase/restore,
   graceful no-op without key); `store.goPro`/`restorePurchases`; `paywall.tsx` runs the
@@ -119,14 +153,16 @@ code complete but blocked on external credential/build to run live.
 ### Step 5 — Supabase backend (LIVE — provisioned + deployed)
 Hosted project `hjcubnfwmcmanqvluxjy` (`https://hjcubnfwmcmanqvluxjy.supabase.co`,
 org `anuj.kabra2506's Org`, ap-southeast-1). See `supabase/README.md` → "Live project".
-- `supabase/migrations/` **applied 0001–0007**: `0001_init` (schema §5, FKs, indexes,
+- `supabase/migrations/` **applied 0001–0008**: `0001_init` (schema §5, FKs, indexes,
   realtime on `tasks`+`deadline_proposals`), `0002_rls` (members-only RLS via
   `is_pair_member()`, task-transition + proposal authority, `join_pair(code)` RPC),
   `0003_free_tier` (1-active-pair trigger for non-Pro), **`0004_auth_trigger`**
   (`handle_new_user` provisions `public.users` on OAuth/anon sign-up — this closed a
   gap: nothing populated the profile row before), **`0005_hardening`** + **`0006`**
   (advisor fixes: locked-down function EXECUTE grants, `(select auth.uid())` RLS,
-  covering FK indexes), **`0007_host_invite`** (`create_invite()` get-or-creates the
+  covering FK indexes), **`0008_soft_unpair`** (pairs gain an `'ended'` status so
+  unpair keeps task history; end-is-final + no-tasks-in-ended-pair triggers;
+  free-tier count skips ended), **`0007_host_invite`** (`create_invite()` get-or-creates the
   host's waiting pair with a minted unique code + magnet color; `discard_invite()`
   drops it if the host joins someone else's code instead; `pairs` added to realtime so
   S3 flips live when member_b joins). Verified live end-to-end across two simulators —

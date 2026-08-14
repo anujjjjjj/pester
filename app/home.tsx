@@ -22,6 +22,7 @@ import {
   counterpartId,
   personName,
   sortByUrgency,
+  tasksInActivePairs,
   useApp,
 } from '../src/store/AppStore';
 import { border, color, inkAlpha, magnetColor, micSize, radius, space, type } from '../src/theme/tokens';
@@ -59,14 +60,16 @@ export default function Home() {
     [pairs, app.people, app.me.id],
   );
 
-  // Tasks for each tab (open only). "For me" = I'm the assignee; "By me" = I assign.
+  // Tasks for each tab (open only, and only from pairs that are still live —
+  // an unpaired pair's tasks are kept as history but leave the fridge).
+  const live = useMemo(() => tasksInActivePairs(app.tasks, app.pairs), [app.tasks, app.pairs]);
   const forMe = useMemo(
-    () => app.tasks.filter((t) => t.status === 'open' && t.assignee_id === app.me.id),
-    [app.tasks, app.me.id],
+    () => live.filter((t) => t.status === 'open' && t.assignee_id === app.me.id),
+    [live, app.me.id],
   );
   const byMe = useMemo(
-    () => app.tasks.filter((t) => t.status === 'open' && t.assigner_id === app.me.id),
-    [app.tasks, app.me.id],
+    () => live.filter((t) => t.status === 'open' && t.assigner_id === app.me.id),
+    [live, app.me.id],
   );
 
   const base = tab === 'me' ? forMe : byMe;

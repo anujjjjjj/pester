@@ -109,7 +109,7 @@ Deno.serve(async (req) => {
 
   const now = Date.now();
   const supabase = serviceClient();
-  const summary = { scanned: 0, inserted: 0, sent: 0, skipped_quiet: 0, errors: [] as string[] };
+  const summary = { scanned: 0, inserted: 0, sent: 0, skipped_quiet: 0, skipped_ended: 0, errors: [] as string[] };
 
   try {
     // Open tasks + their pair. (Realtime-heavy table, but the open subset is small.)
@@ -117,15 +117,21 @@ Deno.serve(async (req) => {
       .from("tasks")
       .select(
         "id, pair_id, assigner_id, assignee_id, parsed_title, due_at, created_at, status, " +
-          "pair:pairs(id, tone, quiet_hours_start, quiet_hours_end)",
+          "pair:pairs(id, status, tone, quiet_hours_start, quiet_hours_end)",
       )
       .eq("status", "open");
     if (tErr) throw tErr;
 
     for (const task of tasks ?? []) {
       summary.scanned++;
-      const pair = (task as { pair: { id: string; tone: Tone; quiet_hours_start: string | null; quiet_hours_end: string | null } }).pair;
+      const pair = (task as { pair: { id: string; status: string; tone: Tone; quiet_hours_start: string | null; quiet_hours_end: string | null } }).pair;
       if (!pair) continue;
+      // Unpairing is a soft delete (pairs.status = 'ended', 0008_soft_unpair.sql):
+      // the tasks survive as history but must never nag anyone again.
+      if (pair.status !== "active") {
+        summary.skipped_ended++;
+        continue;
+      }
 
       // Does this pair have a recorded voice note? (voice rung gate)
       const { count: voiceCount } = await supabase

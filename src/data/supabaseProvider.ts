@@ -227,7 +227,7 @@ export function createSupabaseProvider(): DataProvider {
 
     async unpair(pairId) {
       const sb = client();
-      const { error } = await sb.from('pairs').delete().eq('id', pairId);
+      const { error } = await sb.from('pairs').update({ status: 'ended' }).eq('id', pairId);
       if (error) throw error;
       return pairId;
     },

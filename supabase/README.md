@@ -16,7 +16,9 @@ supabase/
 │   ├── 0003_free_tier.sql          # free tier = 1 pair; is_pro unlocks unlimited (BEFORE INSERT trigger)
 │   ├── 0004_auth_trigger.sql       # provision public.users on auth sign-up (handle_new_user)
 │   ├── 0005_hardening.sql          # advisor fixes: function grants, (select auth.uid()) RLS, FK indexes
-│   └── 0006_function_grants_fix.sql# revoke EXECUTE from anon/authenticated by name (default-privilege grants)
+│   ├── 0006_function_grants_fix.sql# revoke EXECUTE from anon/authenticated by name (default-privilege grants)
+│   ├── 0007_host_invite.sql        # create_invite()/discard_invite() + pairs in the realtime publication
+│   └── 0008_soft_unpair.sql        # pairs.status gains 'ended' (unpair keeps history); end-is-final + no-tasks-in-ended triggers
 ├── functions/
 │   ├── _shared/
 │   │   ├── supabase.ts             # service-role client + CORS/json helpers

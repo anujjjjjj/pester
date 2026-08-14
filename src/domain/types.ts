@@ -18,7 +18,7 @@ export type ID = string;
 export type NagStepKind = 'nudge' | 'firm' | 'overdue' | 'voice';
 
 export type TaskStatus = 'open' | 'done' | 'cancelled';
-export type PairStatus = 'waiting' | 'active';
+export type PairStatus = 'waiting' | 'active' | 'ended';
 export type TaskPriority = 'normal' | 'high';
 export type ProposalStatus = 'pending' | 'approved' | 'declined';
 

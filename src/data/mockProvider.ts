@@ -289,8 +289,8 @@ export function createMockProvider(): DataProvider {
     },
 
     async unpair(pairId) {
-      db.pairs = db.pairs.filter((p) => p.id !== pairId);
-      db.tasks = db.tasks.filter((t) => t.pair_id !== pairId);
+      const p = findPair(pairId);
+      p.status = 'ended';
       return pairId;
     },
 

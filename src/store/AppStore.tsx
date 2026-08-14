@@ -221,7 +221,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await provider.unpair(pairId);
       setSnap((s) =>
         s
-          ? { ...s, pairs: s.pairs.filter((p) => p.id !== pairId), tasks: s.tasks.filter((t) => t.pair_id !== pairId) }
+          ? { ...s, pairs: s.pairs.map((p) => (p.id === pairId ? { ...p, status: 'ended' } : p)) }
           : s,
       );
     },
@@ -343,9 +343,19 @@ export function useApp(): Ctx {
  * share one definition of "who's my counterpart" / "can I add a pair".
  * ------------------------------------------------------------------ */
 
-/** Active pairs (a `waiting` pair isn't usable for tasks yet). */
+/** Active pairs (a `waiting` pair isn't usable for tasks yet, an `ended` one no longer is). */
 export function activePairs(pairs: Pair[]): Pair[] {
   return pairs.filter((p) => p.status === 'active');
+}
+
+/**
+ * Tasks belonging to a still-active pair. Unpairing is a soft delete (the pair
+ * flips to `ended`), so its tasks stay in the snapshot as history — they must
+ * not keep showing on the fridge or being counted.
+ */
+export function tasksInActivePairs(tasks: Task[], pairs: Pair[]): Task[] {
+  const live = new Set(activePairs(pairs).map((p) => p.id));
+  return tasks.filter((t) => live.has(t.pair_id));
 }
 
 /** The member of a pair who isn't me. */

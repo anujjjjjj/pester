@@ -59,7 +59,7 @@ The tunnel subdomain changes every run.
 ## External services
 
 The **Supabase project is now provisioned and live** (`hjcubnfwmcmanqvluxjy`):
-migrations 0001–0006 applied, edge functions deployed, and `.env` wired with the
+migrations 0001–0008 applied, edge functions deployed, and `.env` wired with the
 URL + anon key so the app runs on the real provider. See `supabase/README.md` →
 "Live project". The rows below marked ⏳ are the remaining gates (each needs a
 credential or dashboard toggle).
@@ -129,7 +129,8 @@ right `users` row with no extra mapping. `setPro` stays as the dev/mock toggle.
 ```
 users(id, name, avatar_url, expo_push_token, is_pro, created_at)
 pairs(id, code, created_by, member_a, member_b, tone='playful',
-      magnet_color, quiet_hours_start, quiet_hours_end, status: waiting|active)
+      magnet_color, quiet_hours_start, quiet_hours_end,
+      status: waiting|active|ended)   -- 'ended' = unpaired; history is kept
 tasks(id, pair_id, assigner_id, assignee_id, text_as_spoken, parsed_title,
       due_at, priority, status: open|done|cancelled, done_at, created_at)
 nags(id, task_id, step: nudge|firm|overdue|voice, scheduled_at, sent_at, tone)
